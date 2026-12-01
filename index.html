@@ -300,7 +300,7 @@ function standings(filter=()=>true){
     // desempate: quien guardó antes su pronóstico de la última carrera disputada (sin pronóstico, detrás)
     const lp=last?pickOf(pr.id,last.id):null;
     const tie=(lp && played(lp,last) && lp.updated_at) ? new Date(lp.updated_at).getTime() : Infinity;
-    return {uid:pr.id, name:pr.alias, pts:round1(pts), n, hit, att, pct:att?hit/att:0, tie};
+    return {uid:pr.id, name:pr.alias, pts:round1(pts+(bon[pr.id]||0)), n, hit, att, pct:att?hit/att:0, tie};
   });
   return {done, minRaces, rows};
 }
@@ -1023,7 +1023,23 @@ function rRanking(e){
   return S.rPicks.filter(p=>p.event_id===e.id && rPlayed(p)).map(p=>({uid:p.user_id, name:S.profiles[p.user_id]?.alias||"?", s:rScore(p,e), t:new Date(p.updated_at||0).getTime(), p}))
     .sort((a,b)=>b.s.total-a.s.total||a.t-b.t||a.name.localeCompare(b.name));
 }
-function rStandings(filter=()=>true){
+// Bonus de Gran Vuelta: al acabar la vuelta (todas sus etapas con resultado), los mejores jugadores de la suma de etapas
+// reciben los puntos de la escala Pro (carrera de un día o general ProSeries) según su puesto; los empates comparten puesto.
+function rGvBonus(){
+  const out={}, info=[]; const scale=S.rScales.Pro||[];
+  for(const [gt,label] of GTOURS){
+    const st=rEvents().filter(e=>e.active && e.grand_tour===gt && e.stage_no!=null);
+    if(!st.length || !st.every(rHas)) continue;
+    const tot=Object.values(S.profiles).map(pr=>{ let pts=0,n=0; for(const e of st){ const p=rPick(pr.id,e.id); if(!rPlayed(p)) continue; n++; pts+=rScore(p,e).total; } return {uid:pr.id,pts:round1(pts),n}; })
+      .filter(x=>x.n>0 && x.pts>0).sort((a,b)=>b.pts-a.pts);
+    let rank=0, prev=null;
+    tot.forEach((x,i)=>{ if(x.pts!==prev){ rank=i+1; prev=x.pts; } const b=scale[rank-1]||0; if(b){ out[x.uid]=(out[x.uid]||0)+b; info.push({gt,label,uid:x.uid,pos:rank,bonus:b}); } });
+  }
+  return {byUid:out, info};
+}
+function rStandings(filter){
+  const all=!filter; if(all) filter=()=>true;
+  const bon=all?rGvBonus().byUid:{};
   const done=rEvents().filter(e=>e.active && rHas(e) && filter(e));
   const minRaces=Math.ceil(done.length/2);
   const last=[...done].sort((a,b)=>(b.race_date||"").localeCompare(a.race_date||"")||(b.deadline||"").localeCompare(a.deadline||""))[0];
@@ -1036,7 +1052,7 @@ function rStandings(filter=()=>true){
     }
     const lp=last?rPick(pr.id,last.id):null;
     const tie=(rPlayed(lp)&&lp.updated_at)?new Date(lp.updated_at).getTime():Infinity;
-    return {uid:pr.id, name:pr.alias, pts:round1(pts), n, hit, att, pct:att?hit/att:0, tie};
+    return {uid:pr.id, name:pr.alias, pts:round1(pts+(bon[pr.id]||0)), n, hit, att, pct:att?hit/att:0, tie};
   });
   return {done, minRaces, rows};
 }
@@ -1210,6 +1226,9 @@ function rClasif(box){
   const total=rEvents().filter(e=>e.active && e.grand_tour===S.rgt).length;
   box.append(h("p",{class:"note",style:"margin:0"}, `Suma de los puntos de las etapas: ${gv.done.length} de ${total} disputadas.`));
   box.append(gv.done.length ? ptsTable(gv.rows) : h("div",{class:"card empty"},"Aparecerá con la primera etapa de esta Gran Vuelta."));
+  { const b=rGvBonus().info.filter(x=>x.gt===S.rgt).sort((a,b)=>a.pos-b.pos);
+    box.append(h("p",{class:"note",style:"margin:0"}, b.length ? "Bonus final (escala Pro, suma de etapas): "+b.map(x=>`${x.pos}º ${S.profiles[x.uid]?.alias||"?"} +${fmtPts(x.bonus)}`).join(" · ")
+      : "Al acabar la vuelta, los mejores de esta suma reciben un bonus con los puntos de la escala Pro.")); }
 }
 
 // ---------- pestaña Organizar (solo organizadores) ----------
@@ -1224,7 +1243,7 @@ function rParseDate(s){
   let x=(s||"").match(/Date\((\d+),\s*(\d+),\s*(\d+)\)/); if(x) return `${x[1]}-${String(+x[2]+1).padStart(2,"0")}-${x[3].padStart(2,"0")}`;
   x=(s||"").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return x?`${x[3]}-${x[2].padStart(2,"0")}-${x[1].padStart(2,"0")}`:null;
 }
-const rGrandTour = n => /giro d.italia|giro de italia/i.test(n)?"giro":/tour de france|tour de francia/i.test(n)?"tour":/vuelta a espa/i.test(n)?"vuelta":null;
+const rGrandTour = n => /giro d.italia|giro de italia/i.test(n)?"giro":/tour de france|tour de francia/i.test(n)?"tour":/vuelta a espa|vuelta femenina/i.test(n)?"vuelta":null;
 
 async function rSync(){
   const m=document.getElementById("rsync-msg"); m.className="note"; m.textContent="Leyendo la pestaña Etapas…";
