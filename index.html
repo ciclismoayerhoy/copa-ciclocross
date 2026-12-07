@@ -300,7 +300,7 @@ function standings(filter=()=>true){
     // desempate: quien guardó antes su pronóstico de la última carrera disputada (sin pronóstico, detrás)
     const lp=last?pickOf(pr.id,last.id):null;
     const tie=(lp && played(lp,last) && lp.updated_at) ? new Date(lp.updated_at).getTime() : Infinity;
-    return {uid:pr.id, name:pr.alias, pts:round1(pts), n, hit, att, pct:att?hit/att:0, tie};
+    return {uid:pr.id, name:pr.alias, pts:round1(pts+(bon[pr.id]||0)), n, hit, att, pct:att?hit/att:0, tie};
   });
   return {done, minRaces, rows};
 }
@@ -911,6 +911,8 @@ const R_CLASS_LABEL = {
 const GTOURS = [["giro","Giro"],["tour","Tour"],["vuelta","Vuelta"]];
 const R_RULES = "Cada corredor que eliges suma los puntos de la posición en la que acaba, según la escala de la carrera (más puntos en las Grandes Vueltas, los Monumentos y el Mundial). " +
   "Si tu elección de ganador gana, sus puntos llevan un +10 %. En las cronos por equipos eliges equipos. " +
+  "En las vueltas por etapas, el primer día hay dos elecciones: la General de la vuelta y la etapa. " +
+  "Al terminar el Giro, el Tour y la Vuelta, los mejores de la suma de puntos de todas sus etapas (sin contar la General) reciben un bonus con la escala de puntos de una carrera de un día o general ProSeries: el primero cobra lo que cobraría el ganador de esa carrera, el segundo lo del segundo, y así sucesivamente (los empates comparten puesto). " +
   "Puedes cambiar tu pronóstico hasta la hora de cierre; cuenta el último guardado. En caso de empate, va delante quien guardó antes su pronóstico. " +
   "Para entrar en la clasificación de % de aciertos hay que haber jugado al menos la mitad de las carreras disputadas.";
 
@@ -1052,7 +1054,7 @@ function rStandings(filter){
     }
     const lp=last?rPick(pr.id,last.id):null;
     const tie=(rPlayed(lp)&&lp.updated_at)?new Date(lp.updated_at).getTime():Infinity;
-    return {uid:pr.id, name:pr.alias, pts:round1(pts), n, hit, att, pct:att?hit/att:0, tie};
+    return {uid:pr.id, name:pr.alias, pts:round1(pts+(bon[pr.id]||0)), n, hit, att, pct:att?hit/att:0, tie};
   });
   return {done, minRaces, rows};
 }
