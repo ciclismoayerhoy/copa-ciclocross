@@ -300,7 +300,7 @@ function standings(filter=()=>true){
     // desempate: quien guardó antes su pronóstico de la última carrera disputada (sin pronóstico, detrás)
     const lp=last?pickOf(pr.id,last.id):null;
     const tie=(lp && played(lp,last) && lp.updated_at) ? new Date(lp.updated_at).getTime() : Infinity;
-    return {uid:pr.id, name:pr.alias, pts:round1(pts+(bon[pr.id]||0)), n, hit, att, pct:att?hit/att:0, tie};
+    return {uid:pr.id, name:pr.alias, pts:round1(pts), n, hit, att, pct:att?hit/att:0, tie};
   });
   return {done, minRaces, rows};
 }
@@ -1054,7 +1054,7 @@ function rStandings(filter){
     }
     const lp=last?rPick(pr.id,last.id):null;
     const tie=(rPlayed(lp)&&lp.updated_at)?new Date(lp.updated_at).getTime():Infinity;
-    return {uid:pr.id, name:pr.alias, pts:round1(pts+(bon[pr.id]||0)), n, hit, att, pct:att?hit/att:0, tie};
+    return {uid:pr.id, name:pr.alias, pts:round1(pts), n, hit, att, pct:att?hit/att:0, tie};
   });
   return {done, minRaces, rows};
 }
